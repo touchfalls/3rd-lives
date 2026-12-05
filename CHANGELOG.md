@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-06
+
+### Fixed
+- Offline players serving a death ban no longer appear as phantom players in TAB on Paper and Fabric.
+
+### Changed
+- Use `/life dead` to see active death bans and the time remaining. The command is available to players and the server console.
+- The `dead-tab` settings are obsolete. Existing death bans carry over when you replace the jar.
+
 ## [1.2.0] - 2026-11-19
 
 ### Added

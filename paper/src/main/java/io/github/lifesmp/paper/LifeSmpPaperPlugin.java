@@ -48,8 +48,6 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
     private PaperNotificationService notificationService;
     private PaperPlatformScheduler platformScheduler;
     private AttackerAttributor attackerAttributor;
-    private io.github.lifesmp.paper.platform.PaperTabPresenter tabPresenter;
-    private DeadTabService deadTabService;
 
     private PlatformScheduler.CancellableTask regenTask;
     private PlatformScheduler.CancellableTask autosaveTask;
@@ -82,10 +80,6 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
         this.notificationService = new PaperNotificationService(this, scoreboardManager);
         this.platformScheduler = new PaperPlatformScheduler(this);
         this.attackerAttributor = new AttackerAttributor();
-        this.tabPresenter = new io.github.lifesmp.paper.platform.PaperTabPresenter(this, this::getLifeConfig, scoreboardManager);
-        this.deadTabService = new DeadTabService(tabPresenter, playerRepository, this::getLifeConfig);
-        this.deadTabService.loadInitialDeadEntries(java.time.Instant.now().getEpochSecond());
-
         this.lifeEngine = new LifeEngine(
                 profileCache,
                 arenaService,
@@ -93,8 +87,7 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
                 regenerationService,
                 giftService,
                 notificationService,
-                this::getLifeConfig,
-                deadTabService
+                this::getLifeConfig
         );
 
         // Register listeners
@@ -151,10 +144,6 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
                 newConfig
         );
 
-        if (deadTabService != null) {
-            deadTabService.onConfigReload(oldConfig, newConfig);
-        }
-
         // Reschedule autosave task if interval changed
         if (autosaveTask != null) {
             autosaveTask.cancel();
@@ -176,13 +165,6 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
         }
         if (autosaveTask != null) {
             autosaveTask.cancel();
-        }
-
-        if (deadTabService != null) {
-            deadTabService.shutdown();
-        }
-        if (scoreboardManager != null) {
-            scoreboardManager.clearAndRemoveDeadTeam();
         }
 
         // Graceful shutdown: flush in-memory dirty profiles and wait for pending DB writes
@@ -216,10 +198,5 @@ public final class LifeSmpPaperPlugin extends JavaPlugin {
     @NotNull
     public PaperScoreboardManager getScoreboardManager() {
         return scoreboardManager;
-    }
-
-    @NotNull
-    public DeadTabService getDeadTabService() {
-        return deadTabService;
     }
 }

@@ -42,14 +42,6 @@ class FabricConfigAdapterTest {
         assertThat(config.getAutosaveMinutes()).isEqualTo(5.0);
         assertThat(config.getAutosaveSeconds()).isEqualTo(300L);
 
-        // Check dead-tab configuration
-        assertThat(config.isDeadTabEnabled()).isTrue();
-        assertThat(config.getDeadTabFormat()).isEqualTo("<gray>☠ {player}</gray> <dark_gray>[DEAD]</dark_gray>");
-        assertThat(config.getDeadTabColor()).isEqualTo("#AAAAAA");
-        assertThat(config.isDeadTabShowTime()).isFalse();
-        assertThat(config.getDeadTabMaxEntries()).isEqualTo(50);
-        assertThat(config.isDeadTabSortLast()).isTrue();
-
         // Check colors
         assertThat(config.getColorHex(3)).isEqualTo("#55FF55");
         assertThat(config.getColorHex(2)).isEqualTo("#FFAA00");

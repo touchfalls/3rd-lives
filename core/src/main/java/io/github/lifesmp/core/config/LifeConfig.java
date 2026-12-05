@@ -34,20 +34,7 @@ public final class LifeConfig {
     public static final String KEY_COLORS = "colors";
     public static final String KEY_MESSAGES = "messages";
 
-    public static final String KEY_DEAD_TAB_ENABLED = "dead-tab.enabled";
-    public static final String KEY_DEAD_TAB_FORMAT = "dead-tab.format";
-    public static final String KEY_DEAD_TAB_COLOR = "dead-tab.color";
-    public static final String KEY_DEAD_TAB_SHOW_TIME = "dead-tab.show-time";
-    public static final String KEY_DEAD_TAB_MAX_ENTRIES = "dead-tab.max-entries";
-    public static final String KEY_DEAD_TAB_SORT_LAST = "dead-tab.sort-last";
-
     public static final String DEFAULT_PREFIX = "<dark_gray>[<gradient:#55FF55:#FFAA00>Life</gradient>]</dark_gray> ";
-    public static final boolean DEFAULT_DEAD_TAB_ENABLED = true;
-    public static final String DEFAULT_DEAD_TAB_FORMAT = "<gray>☠ {player}</gray> <dark_gray>[DEAD]</dark_gray>";
-    public static final String DEFAULT_DEAD_TAB_COLOR = "#AAAAAA";
-    public static final boolean DEFAULT_DEAD_TAB_SHOW_TIME = false;
-    public static final int DEFAULT_DEAD_TAB_MAX_ENTRIES = 50;
-    public static final boolean DEFAULT_DEAD_TAB_SORT_LAST = true;
 
     private final String prefix;
     private final int maxLives;
@@ -59,13 +46,6 @@ public final class LifeConfig {
     private final long retaliationWindowSeconds;
     private final long giftRequestTimeoutSeconds;
     private final double autosaveMinutes;
-
-    private final boolean deadTabEnabled;
-    private final String deadTabFormat;
-    private final String deadTabColor;
-    private final boolean deadTabShowTime;
-    private final int deadTabMaxEntries;
-    private final boolean deadTabSortLast;
 
     private final Map<Integer, String> lifeColors;
     private final Map<String, String> messages;
@@ -95,12 +75,6 @@ public final class LifeConfig {
                 retaliationWindowSeconds,
                 giftRequestTimeoutSeconds,
                 autosaveMinutes,
-                DEFAULT_DEAD_TAB_ENABLED,
-                DEFAULT_DEAD_TAB_FORMAT,
-                DEFAULT_DEAD_TAB_COLOR,
-                DEFAULT_DEAD_TAB_SHOW_TIME,
-                DEFAULT_DEAD_TAB_MAX_ENTRIES,
-                DEFAULT_DEAD_TAB_SORT_LAST,
                 lifeColors,
                 messages
         );
@@ -117,48 +91,6 @@ public final class LifeConfig {
             long retaliationWindowSeconds,
             long giftRequestTimeoutSeconds,
             double autosaveMinutes,
-            @NotNull Map<Integer, String> lifeColors,
-            @NotNull Map<String, String> messages
-    ) {
-        this(
-                prefix,
-                maxLives,
-                banHours,
-                restoredLivesAfterBan,
-                regenHoursPerLife,
-                giftRegenHoursPerLife,
-                afkMinutes,
-                retaliationWindowSeconds,
-                giftRequestTimeoutSeconds,
-                autosaveMinutes,
-                DEFAULT_DEAD_TAB_ENABLED,
-                DEFAULT_DEAD_TAB_FORMAT,
-                DEFAULT_DEAD_TAB_COLOR,
-                DEFAULT_DEAD_TAB_SHOW_TIME,
-                DEFAULT_DEAD_TAB_MAX_ENTRIES,
-                DEFAULT_DEAD_TAB_SORT_LAST,
-                lifeColors,
-                messages
-        );
-    }
-
-    public LifeConfig(
-            @NotNull String prefix,
-            int maxLives,
-            double banHours,
-            int restoredLivesAfterBan,
-            double regenHoursPerLife,
-            double giftRegenHoursPerLife,
-            double afkMinutes,
-            long retaliationWindowSeconds,
-            long giftRequestTimeoutSeconds,
-            double autosaveMinutes,
-            boolean deadTabEnabled,
-            @NotNull String deadTabFormat,
-            @NotNull String deadTabColor,
-            boolean deadTabShowTime,
-            int deadTabMaxEntries,
-            boolean deadTabSortLast,
             @NotNull Map<Integer, String> lifeColors,
             @NotNull Map<String, String> messages
     ) {
@@ -173,13 +105,6 @@ public final class LifeConfig {
         this.retaliationWindowSeconds = Math.max(1L, retaliationWindowSeconds);
         this.giftRequestTimeoutSeconds = Math.max(1L, giftRequestTimeoutSeconds);
         this.autosaveMinutes = Math.max(0.1, autosaveMinutes);
-
-        this.deadTabEnabled = deadTabEnabled;
-        this.deadTabFormat = Objects.requireNonNull(deadTabFormat, "deadTabFormat cannot be null");
-        this.deadTabColor = Objects.requireNonNull(deadTabColor, "deadTabColor cannot be null");
-        this.deadTabShowTime = deadTabShowTime;
-        this.deadTabMaxEntries = Math.max(1, deadTabMaxEntries);
-        this.deadTabSortLast = deadTabSortLast;
 
         this.lifeColors = Collections.unmodifiableMap(new HashMap<>(lifeColors));
         this.messages = Collections.unmodifiableMap(new HashMap<>(messages));
@@ -286,32 +211,6 @@ public final class LifeConfig {
 
     public long getAutosaveSeconds() {
         return Math.round(autosaveMinutes * 60.0);
-    }
-
-    public boolean isDeadTabEnabled() {
-        return deadTabEnabled;
-    }
-
-    @NotNull
-    public String getDeadTabFormat() {
-        return deadTabFormat;
-    }
-
-    @NotNull
-    public String getDeadTabColor() {
-        return deadTabColor;
-    }
-
-    public boolean isDeadTabShowTime() {
-        return deadTabShowTime;
-    }
-
-    public int getDeadTabMaxEntries() {
-        return deadTabMaxEntries;
-    }
-
-    public boolean isDeadTabSortLast() {
-        return deadTabSortLast;
     }
 
     @NotNull

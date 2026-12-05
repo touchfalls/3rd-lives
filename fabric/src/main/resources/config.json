@@ -10,14 +10,6 @@
   "retaliation-window-seconds": 30,
   "gift-request-timeout-seconds": 60,
   "autosave-minutes": 5.0,
-  "dead-tab": {
-    "enabled": true,
-    "format": "<gray>☠ {player}</gray> <dark_gray>[DEAD]</dark_gray>",
-    "color": "#AAAAAA",
-    "show-time": false,
-    "max-entries": 50,
-    "sort-last": true
-  },
   "colors": {
     "3": "#55FF55",
     "2": "#FFAA00",

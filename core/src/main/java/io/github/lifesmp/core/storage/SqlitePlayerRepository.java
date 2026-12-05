@@ -3,6 +3,7 @@
 
 package io.github.lifesmp.core.storage;
 
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import io.github.lifesmp.core.ports.PlayerRepository;
 import org.jetbrains.annotations.NotNull;
@@ -188,23 +189,19 @@ public final class SqlitePlayerRepository implements PlayerRepository, AutoClose
     }
 
     @Override
-    public CompletableFuture<List<io.github.lifesmp.core.domain.model.DeadEntry>> loadActiveDeadEntries(long nowEpochSecond) {
+    public CompletableFuture<List<DeadEntry>> loadActiveDeadEntries(long nowEpochSecond) {
         return CompletableFuture.supplyAsync(() -> {
-            String sql = "SELECT uuid, last_name, banned_until FROM players WHERE lives = 0 AND banned_until IS NOT NULL AND banned_until > ? AND last_name IS NOT NULL;";
-            List<io.github.lifesmp.core.domain.model.DeadEntry> list = new ArrayList<>();
+            String sql = "SELECT uuid, last_name, banned_until FROM players WHERE lives = 0 AND banned_until > ?;";
+            List<DeadEntry> list = new ArrayList<>();
             try (Connection conn = databaseManager.getConnection();
                  PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, nowEpochSecond);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         String name = rs.getString("last_name");
-                        if (name == null || name.isBlank() || name.length() > 16) {
-                            LOGGER.debug("Skipping dead entry with invalid name: {}", name);
-                            continue;
-                        }
                         UUID uuid = UUID.fromString(rs.getString("uuid"));
                         Instant bannedUntil = Instant.ofEpochSecond(rs.getLong("banned_until"));
-                        list.add(new io.github.lifesmp.core.domain.model.DeadEntry(uuid, name, bannedUntil));
+                        list.add(new DeadEntry(uuid, name, bannedUntil));
                     }
                 }
             } catch (SQLException e) {

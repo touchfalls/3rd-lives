@@ -11,6 +11,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.lifesmp.core.config.LifeConfig;
 import io.github.lifesmp.core.domain.model.Arena;
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import io.github.lifesmp.core.domain.service.AdminService;
 import io.github.lifesmp.core.domain.service.GiftService;
@@ -45,7 +46,7 @@ import java.util.regex.Pattern;
 /**
  * Registers modern Brigadier commands for Life SMP via Paper LifecycleEvents.COMMANDS.
  * Implements /life, /life gift, /life accept, /life reload, /life set,
- * /life pardon, /life reset, /life event, /life arena, and /life help.
+ * /life pardon, /life reset, /life event, /life arena, /life dead, and /life help.
  */
 public final class PaperCommandRegistrar {
 
@@ -102,6 +103,9 @@ public final class PaperCommandRegistrar {
         // /life help
         root.then(Commands.literal("help")
                 .executes(ctx -> executeHelp(ctx.getSource())));
+
+        root.then(Commands.literal("dead")
+                .executes(ctx -> executeDead(ctx.getSource())));
 
         // /life gift <player>
         root.then(Commands.literal("gift")
@@ -346,6 +350,7 @@ public final class PaperCommandRegistrar {
         sender.sendMessage(render(config, "help.info"));
         sender.sendMessage(render(config, "help.gift"));
         sender.sendMessage(render(config, "help.accept"));
+        sender.sendMessage(render(config, "help.dead"));
 
         if (sender.hasPermission("lifesmp.admin")) {
             sender.sendMessage(render(config, "help.admin-header"));
@@ -358,6 +363,27 @@ public final class PaperCommandRegistrar {
         }
 
         sender.sendMessage(render(config, "help.footer"));
+        return 1;
+    }
+
+    private int executeDead(CommandSourceStack source) {
+        CommandSender sender = source.getSender();
+        LifeConfig config = plugin.getLifeConfig();
+        Instant now = Instant.now();
+        lifeEngine.getProfileCache().loadActiveDeadEntries(now).whenCompleteAsync((entries, error) -> {
+            if (error != null) {
+                sender.sendMessage(render(config, "dead.error"));
+            } else if (entries.isEmpty()) {
+                sender.sendMessage(render(config, "dead.empty"));
+            } else {
+                sender.sendMessage(render(config, "dead.header"));
+                for (DeadEntry entry : entries) {
+                    sender.sendMessage(render(config, "dead.entry",
+                            Placeholder.unparsed("player", entry.name()),
+                            Placeholder.unparsed("time", config.formatDuration(Duration.between(now, entry.bannedUntil())))));
+                }
+            }
+        }, Bukkit.getScheduler().getMainThreadExecutor(plugin));
         return 1;
     }
 

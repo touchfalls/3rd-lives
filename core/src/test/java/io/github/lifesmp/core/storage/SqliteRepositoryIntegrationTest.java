@@ -4,6 +4,7 @@
 package io.github.lifesmp.core.storage;
 
 import io.github.lifesmp.core.domain.model.Arena;
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -230,31 +231,43 @@ class SqliteRepositoryIntegrationTest {
     }
 
     @Test
-    @DisplayName("loadActiveDeadEntries retrieves only players with lives=0, active ban, and non-null valid last_name")
+    @DisplayName("The death ban list combines persisted and current profiles and includes legacy records")
     void loadActiveDeadEntriesFiltersCorrectly() {
-        Instant now = Instant.now();
-        long nowSec = now.getEpochSecond();
+        Instant now = Instant.ofEpochSecond(1_800_000_000);
 
         UUID deadValid = UUID.randomUUID();
         UUID deadNoName = UUID.randomUUID();
         UUID deadExpired = UUID.randomUUID();
         UUID aliveBanned = UUID.randomUUID();
+        UUID recentlyBanned = UUID.randomUUID();
 
         // 1. Valid dead player
         playerRepository.savePlayer(new LifeProfile(deadValid, 0, 0, now.plusSeconds(3600), now, false, "DeadHero")).join();
 
         // 2. Dead player without last_name (old record)
-        playerRepository.savePlayer(new LifeProfile(deadNoName, 0, 0, now.plusSeconds(3600), now, false, null)).join();
+        playerRepository.savePlayer(new LifeProfile(deadNoName, 0, 0, now.plusSeconds(7200), now, false, null)).join();
 
         // 3. Dead player whose ban already expired
-        playerRepository.savePlayer(new LifeProfile(deadExpired, 0, 0, now.minusSeconds(100), now, false, "ExpiredHero")).join();
+        playerRepository.savePlayer(new LifeProfile(deadExpired, 0, 0, now, now, false, "ExpiredHero")).join();
 
         // 4. Alive player (lives > 0)
         playerRepository.savePlayer(new LifeProfile(aliveBanned, 1, 0, now.plusSeconds(3600), now, false, "AliveHero")).join();
 
-        List<io.github.lifesmp.core.domain.model.DeadEntry> deadEntries = playerRepository.loadActiveDeadEntries(nowSec).join();
-        assertThat(deadEntries).hasSize(1);
-        assertThat(deadEntries.get(0).uuid()).isEqualTo(deadValid);
-        assertThat(deadEntries.get(0).name()).isEqualTo("DeadHero");
+        LifeProfileCache cache = new LifeProfileCache(playerRepository);
+        LifeProfile pardoned = cache.getOrLoadProfile(deadValid, 3, now).join();
+        pardoned.setLives(1);
+        pardoned.setBannedUntil(null);
+        LifeProfile banned = cache.getOrLoadProfile(recentlyBanned, 3, now).join();
+        banned.setLastName("NewlyDead");
+        banned.setLives(0);
+        banned.setBannedUntil(now.plusSeconds(60));
+
+        assertThat(cache.loadActiveDeadEntries(now).join()).containsExactly(
+                new DeadEntry(recentlyBanned, "NewlyDead", now.plusSeconds(60)),
+                new DeadEntry(deadNoName, deadNoName.toString(), now.plusSeconds(7200))
+        );
+        assertThat(playerRepository.loadActiveDeadEntries(now.getEpochSecond()).join())
+                .extracting(DeadEntry::uuid)
+                .containsExactlyInAnyOrder(deadValid, deadNoName);
     }
 }

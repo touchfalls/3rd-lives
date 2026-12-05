@@ -16,7 +16,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
 
 /**
  * Administrator actions on player lives: pardon, reset and set lives.
@@ -61,16 +60,13 @@ public final class AdminService {
 
     private final LifeProfileCache profileCache;
     private final NotificationService notificationService;
-    private final Supplier<DeadTabService> deadTabServiceSupplier;
 
     public AdminService(
             @NotNull LifeProfileCache profileCache,
-            @NotNull NotificationService notificationService,
-            @NotNull Supplier<DeadTabService> deadTabServiceSupplier
+            @NotNull NotificationService notificationService
     ) {
         this.profileCache = Objects.requireNonNull(profileCache, "profileCache cannot be null");
         this.notificationService = Objects.requireNonNull(notificationService, "notificationService cannot be null");
-        this.deadTabServiceSupplier = Objects.requireNonNull(deadTabServiceSupplier, "deadTabServiceSupplier cannot be null");
     }
 
     /**
@@ -98,13 +94,13 @@ public final class AdminService {
      */
     @NotNull
     public CompletableFuture<PardonResult> pardon(@NotNull UUID uuid, @NotNull Instant now) {
-        return profileCache.loadPlayerOffline(uuid).thenApply(opt -> {
+        return profileCache.loadPlayerOffline(uuid).thenCompose(opt -> {
             if (opt.isEmpty()) {
-                return PardonResult.notFound();
+                return CompletableFuture.completedFuture(PardonResult.notFound());
             }
             LifeProfile profile = opt.get();
             if (!profile.isBanned(now)) {
-                return PardonResult.notBanned(profile);
+                return CompletableFuture.completedFuture(PardonResult.notBanned(profile));
             }
 
             synchronized (profile) {
@@ -115,15 +111,10 @@ public final class AdminService {
                 profile.setPardonNoticePending(true);
             }
 
-            DeadTabService deadTabService = deadTabServiceSupplier.get();
-            if (deadTabService != null) {
-                deadTabService.removeDead(uuid);
-            }
-
-            profileCache.saveProfileImmediately(profile);
+            var save = profileCache.saveProfileImmediately(profile);
             notificationService.updateDisplayNameAndTab(uuid, 1);
 
-            return PardonResult.success(profile);
+            return save.thenApply(ignored -> PardonResult.success(profile));
         });
     }
 
@@ -136,9 +127,9 @@ public final class AdminService {
      */
     @NotNull
     public CompletableFuture<ResetResult> reset(@NotNull UUID uuid, @NotNull LifeConfig config) {
-        return profileCache.loadPlayerOffline(uuid).thenApply(opt -> {
+        return profileCache.loadPlayerOffline(uuid).thenCompose(opt -> {
             if (opt.isEmpty()) {
-                return ResetResult.notFound();
+                return CompletableFuture.completedFuture(ResetResult.notFound());
             }
             LifeProfile profile = opt.get();
             int maxLives = config.getMaxLives();
@@ -149,12 +140,7 @@ public final class AdminService {
                 profile.setGiftRegenActive(false);
             }
 
-            DeadTabService deadTabService = deadTabServiceSupplier.get();
-            if (deadTabService != null) {
-                deadTabService.removeDead(uuid);
-            }
-
-            profileCache.saveProfileImmediately(profile);
+            var save = profileCache.saveProfileImmediately(profile);
             notificationService.updateDisplayNameAndTab(uuid, maxLives);
             notificationService.sendMessage(
                     uuid,
@@ -167,7 +153,7 @@ public final class AdminService {
                     )
             );
 
-            return ResetResult.success(profile);
+            return save.thenApply(ignored -> ResetResult.success(profile));
         });
     }
 
@@ -191,10 +177,6 @@ public final class AdminService {
                     profile.setGiftRegenActive(false);
                     profile.resetOnlineSeconds();
                 }
-            }
-            DeadTabService deadTabService = deadTabServiceSupplier.get();
-            if (deadTabService != null) {
-                deadTabService.removeDead(uuid);
             }
             profileCache.saveProfileImmediately(profile);
             notificationService.updateDisplayNameAndTab(uuid, targetLives);

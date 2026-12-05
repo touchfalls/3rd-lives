@@ -39,13 +39,6 @@ public final class PaperConfigAdapter {
         long giftTimeout = config.getLong(LifeConfig.KEY_GIFT_REQUEST_TIMEOUT_SECONDS, defaults.getGiftRequestTimeoutSeconds());
         double autosaveMinutes = config.getDouble(LifeConfig.KEY_AUTOSAVE_MINUTES, defaults.getAutosaveMinutes());
 
-        boolean deadTabEnabled = config.getBoolean(LifeConfig.KEY_DEAD_TAB_ENABLED, defaults.isDeadTabEnabled());
-        String deadTabFormat = config.getString(LifeConfig.KEY_DEAD_TAB_FORMAT, defaults.getDeadTabFormat());
-        String deadTabColor = config.getString(LifeConfig.KEY_DEAD_TAB_COLOR, defaults.getDeadTabColor());
-        boolean deadTabShowTime = config.getBoolean(LifeConfig.KEY_DEAD_TAB_SHOW_TIME, defaults.isDeadTabShowTime());
-        int deadTabMaxEntries = config.getInt(LifeConfig.KEY_DEAD_TAB_MAX_ENTRIES, defaults.getDeadTabMaxEntries());
-        boolean deadTabSortLast = config.getBoolean(LifeConfig.KEY_DEAD_TAB_SORT_LAST, defaults.isDeadTabSortLast());
-
         Map<Integer, String> colors = new HashMap<>(defaults.getLifeColors());
         ConfigurationSection colorsSection = config.getConfigurationSection(LifeConfig.KEY_COLORS);
         if (colorsSection != null) {
@@ -78,12 +71,6 @@ public final class PaperConfigAdapter {
                 retaliationWindow,
                 giftTimeout,
                 autosaveMinutes,
-                deadTabEnabled,
-                deadTabFormat,
-                deadTabColor,
-                deadTabShowTime,
-                deadTabMaxEntries,
-                deadTabSortLast,
                 colors,
                 messages
         );

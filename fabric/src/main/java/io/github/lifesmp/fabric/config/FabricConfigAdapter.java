@@ -75,30 +75,6 @@ public final class FabricConfigAdapter {
         long giftTimeout = getLong(root, LifeConfig.KEY_GIFT_REQUEST_TIMEOUT_SECONDS, defaults.getGiftRequestTimeoutSeconds());
         double autosaveMinutes = getDouble(root, LifeConfig.KEY_AUTOSAVE_MINUTES, defaults.getAutosaveMinutes());
 
-        boolean deadTabEnabled = defaults.isDeadTabEnabled();
-        String deadTabFormat = defaults.getDeadTabFormat();
-        String deadTabColor = defaults.getDeadTabColor();
-        boolean deadTabShowTime = defaults.isDeadTabShowTime();
-        int deadTabMaxEntries = defaults.getDeadTabMaxEntries();
-        boolean deadTabSortLast = defaults.isDeadTabSortLast();
-
-        if (root.has("dead-tab") && root.get("dead-tab").isJsonObject()) {
-            JsonObject dt = root.getAsJsonObject("dead-tab");
-            if (dt.has("enabled") && !dt.get("enabled").isJsonNull()) deadTabEnabled = dt.get("enabled").getAsBoolean();
-            if (dt.has("format") && !dt.get("format").isJsonNull()) deadTabFormat = dt.get("format").getAsString();
-            if (dt.has("color") && !dt.get("color").isJsonNull()) deadTabColor = dt.get("color").getAsString();
-            if (dt.has("show-time") && !dt.get("show-time").isJsonNull()) deadTabShowTime = dt.get("show-time").getAsBoolean();
-            if (dt.has("max-entries") && !dt.get("max-entries").isJsonNull()) deadTabMaxEntries = dt.get("max-entries").getAsInt();
-            if (dt.has("sort-last") && !dt.get("sort-last").isJsonNull()) deadTabSortLast = dt.get("sort-last").getAsBoolean();
-        } else {
-            if (root.has(LifeConfig.KEY_DEAD_TAB_ENABLED)) deadTabEnabled = root.get(LifeConfig.KEY_DEAD_TAB_ENABLED).getAsBoolean();
-            if (root.has(LifeConfig.KEY_DEAD_TAB_FORMAT)) deadTabFormat = root.get(LifeConfig.KEY_DEAD_TAB_FORMAT).getAsString();
-            if (root.has(LifeConfig.KEY_DEAD_TAB_COLOR)) deadTabColor = root.get(LifeConfig.KEY_DEAD_TAB_COLOR).getAsString();
-            if (root.has(LifeConfig.KEY_DEAD_TAB_SHOW_TIME)) deadTabShowTime = root.get(LifeConfig.KEY_DEAD_TAB_SHOW_TIME).getAsBoolean();
-            if (root.has(LifeConfig.KEY_DEAD_TAB_MAX_ENTRIES)) deadTabMaxEntries = root.get(LifeConfig.KEY_DEAD_TAB_MAX_ENTRIES).getAsInt();
-            if (root.has(LifeConfig.KEY_DEAD_TAB_SORT_LAST)) deadTabSortLast = root.get(LifeConfig.KEY_DEAD_TAB_SORT_LAST).getAsBoolean();
-        }
-
         Map<Integer, String> colors = new HashMap<>(defaults.getLifeColors());
         if (root.has(LifeConfig.KEY_COLORS) && root.get(LifeConfig.KEY_COLORS).isJsonObject()) {
             JsonObject colorsObj = root.getAsJsonObject(LifeConfig.KEY_COLORS);
@@ -129,12 +105,6 @@ public final class FabricConfigAdapter {
                 retaliationWindow,
                 giftTimeout,
                 autosaveMinutes,
-                deadTabEnabled,
-                deadTabFormat,
-                deadTabColor,
-                deadTabShowTime,
-                deadTabMaxEntries,
-                deadTabSortLast,
                 colors,
                 messages
         );

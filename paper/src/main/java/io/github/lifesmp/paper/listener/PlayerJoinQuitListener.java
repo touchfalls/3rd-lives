@@ -74,10 +74,6 @@ public final class PlayerJoinQuitListener implements Listener {
         if (lifeEngine.getNotificationService() instanceof io.github.lifesmp.paper.platform.PaperNotificationService paperNotif) {
             paperNotif.deliverPendingMessages(player);
         }
-
-        if (lifeEngine.getDeadTabService() != null) {
-            lifeEngine.getDeadTabService().onPlayerJoin(player.getUniqueId());
-        }
     }
 
     @EventHandler(priority = EventPriority.NORMAL)

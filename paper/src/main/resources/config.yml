@@ -34,15 +34,6 @@ gift-request-timeout-seconds: 60
 # Interval in minutes for background SQLite database autosave
 autosave-minutes: 5.0
 
-# Settings for displaying banned (dead) players in the TAB list
-dead-tab:
-  enabled: true
-  format: "<gray>☠ {player}</gray> <dark_gray>[DEAD]</dark_gray>"
-  color: "#AAAAAA"
-  show-time: false
-  max-entries: 50
-  sort-last: true
-
 # Hex colors according to life count
 colors:
   3: "#55FF55" # Green

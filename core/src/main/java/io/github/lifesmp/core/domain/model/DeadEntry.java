@@ -10,20 +10,23 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Immutable value object representing a deceased (banned) player displayed in the TAB list.
+ * A player serving a death ban.
  *
  * @param uuid        player UUID
- * @param name        player last known username (up to 16 characters)
+ * @param name        last known username, or the UUID when a displayable name is unavailable
  * @param bannedUntil timestamp until which the death ban lasts
  */
 public record DeadEntry(
         @NotNull UUID uuid,
-        @NotNull String name,
+        String name,
         @NotNull Instant bannedUntil
 ) {
     public DeadEntry {
         Objects.requireNonNull(uuid, "uuid cannot be null");
-        Objects.requireNonNull(name, "name cannot be null");
         Objects.requireNonNull(bannedUntil, "bannedUntil cannot be null");
+        if (name == null || name.isBlank() || name.length() > 16 || name.contains("<")
+                || name.chars().anyMatch(Character::isISOControl)) {
+            name = uuid.toString();
+        }
     }
 }

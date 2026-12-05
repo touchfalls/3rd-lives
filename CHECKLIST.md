@@ -33,14 +33,6 @@ This checklist tracks platform API dependencies, Mojang mappings, binary packagi
   - **What:** `org.sqlite` package preserved without relocation so native JNI libraries load correctly, with `META-INF/services/java.sql.Driver` registered.
   - **Where:** `paper/build.gradle.kts:52-63`.
   - **Verification:** Verified by Gradle task `verifyJars`: validates `META-INF/services/java.sql.Driver` contains `org.sqlite.JDBC`.
-- [x] **Dead TAB NMS Packet Delivery**
-  - **What:** `ClientboundPlayerInfoUpdatePacket` and `ClientboundPlayerInfoRemovePacket` for fake TAB entries.
-  - **Where:** `io.github.lifesmp.paper.platform.PaperTabPresenter`.
-  - **Verification:** Verified by compilation against `paperDevBundle("1.21.1-R0.1-SNAPSHOT")` and unit tests. The `Entry` record gained `showHat` and `listOrder` after 1.21.1, so `tabEntry` builds it by parameter type; checked against the Paper 26.2 build 134 server classes (sources compile, every field and method the 1.21.1-built classes use exists).
-- [x] **Scoreboard Team `zz_dead` Sorting**
-  - **What:** Vanilla Minecraft client sorts player TAB entries alphabetically by team name. `zz_dead` sorts after all life teams.
-  - **Where:** `io.github.lifesmp.paper.scoreboard.PaperScoreboardManager`.
-  - **Verification:** Verified by Paper scoreboard unit tests.
 
 ---
 
@@ -54,34 +46,17 @@ This checklist tracks platform API dependencies, Mojang mappings, binary packagi
   - **What:** Dependencies included via `include(...)` in `fabric/build.gradle.kts`.
   - **Where:** `fabric/build.gradle.kts:18-19`.
   - **Verification:** Verified by Gradle task `verifyJars`: unpacks and checks nested jars in `dist/fabric/lifesmp-fabric-1.2.0.jar`.
-- [x] **Mixin Accessor for `ClientboundPlayerInfoUpdatePacket`**
-  - **What:** Accessor mixin mapping `entries` field in `ClientboundPlayerInfoUpdatePacket` to allow injecting custom dead entries without mock `ServerPlayer` entities.
-  - **Where:** `io.github.lifesmp.fabric.mixin.ClientboundPlayerInfoUpdatePacketAccessor`.
-  - **Verification:** Verified by `lifesmp.refmap.json`: remapped to Intermediary `field_12369:Ljava/util/List;`. On 26.x (`:fabric-26.2`, `:fabric-26.3`) the game is unobfuscated and no refmap is used.
 - [x] **Minecraft 26.2 and 26.3 builds (`:fabric-26.2`, `:fabric-26.3`)**
   - **What:** The `:fabric` sources compiled against Minecraft 26.2 (Fabric API 0.161.0+26.2) and 26.3 (Fabric API 0.165.0+26.3) with Java 25, both from `fabric-26/build.gradle.kts`. API differences are in `McCompat` (`fabric/src/mc1_21_1/java`, `fabric/src/mc26_2/java`).
   - **Verification:** Verified by `./gradlew test` (all Fabric tests run against 1.21.1, 26.2 and 26.3) and `verifyJars`.
 - [ ] **Real-server check on 26.3**
-  - **What:** Start a Fabric 26.3 server with `lifesmp-fabric-26.3-<version>.jar` (and Paper 26.3 with the Paper jar), join, die until banned, and check the `[DEAD]` TAB entry, colors and commands.
-  - **Status:** Startup checked on Paper 26.3 build 236 and Fabric Loader (latest stable) with Fabric API 0.165.0+26.3 (Java 25): the plugin and the mod load, the V1-V4 migrations run and shutdown is clean, with no errors from Life SMP. Not yet checked with a player joining: deaths, bans, colors and the `[DEAD]` TAB entry.
+  - **What:** Start a Fabric 26.3 server with `lifesmp-fabric-26.3-<version>.jar` (and Paper 26.3 with the Paper jar), join, die until banned, and check TAB, `/life dead`, and player colors.
+  - **Status:** Startup checked on Paper 26.3 build 236 and Fabric Loader (latest stable) with Fabric API 0.165.0+26.3 (Java 25): the plugin and the mod load, the V1-V4 migrations run and shutdown is clean, with no errors from Life SMP. Player joins, deaths and colors still need a live check.
 - [ ] **Real-server check on 26.2**
-  - **What:** Start Paper 26.2 and Fabric 26.2 servers with the jars, join, die until banned, and check the `[DEAD]` TAB entry, colors and commands.
-  - **Status:** Startup checked on Paper 26.2 build 134 and Fabric Loader 0.20.1 with Fabric API 0.161.0+26.2 (Java 25): the plugin and the mod load, all mixins apply, the V1-V4 migrations run, and the console commands `/life`, `/life pardon` and `/life reload` work, with no errors from Life SMP. Not yet checked with a player joining: deaths, bans, colors and the `[DEAD]` TAB entry.
-- [x] **Scoreboard Team `zz_dead` in Fabric**
-  - **What:** `ServerScoreboard.addPlayerToTeam` with `ChatFormatting.GRAY` for bottom-sorting dead entries.
-  - **Where:** `io.github.lifesmp.fabric.scoreboard.FabricScoreboardManager`.
-  - **Verification:** Verified by `FabricScoreboardManagerTest` and `FabricTabPresenterTest`.
-
-- [ ] **`sun.misc.Unsafe` fallback in `FabricTabPresenter`**
-  - **What:** When `ClientboundPlayerInfoUpdatePacket` does not implement `ClientboundPlayerInfoUpdatePacketAccessor` (the mixin is not applied, for example in plain unit tests), the `entries` field is written through `Unsafe.objectFieldOffset` / `Unsafe.putObject`. `objectFieldOffset` is deprecated for removal and produces a compiler warning on JDK 21.
-  - **Where:** `io.github.lifesmp.fabric.platform.FabricTabPresenter` (static initializer and `setEntries`).
-  - **Risk:** On a running server the mixin accessor is used, so the fallback is not expected to run. A future JDK may remove or restrict the method; the static initializer catches the failure and the fallback is then disabled.
-  - **Verification:** Start a Fabric server, ban a player and confirm the gray `[DEAD]` entry appears in TAB (accessor path). Before moving to a newer JDK, run `./gradlew :fabric:test` and check that `FabricTabPresenterTest` still passes, or replace the fallback with a test-only mixin environment.
-
-- [ ] **Dead TAB entry after the kick**
-  - **What:** The fake `[DEAD]` entry uses the banned player's UUID. The game removes that UUID for everyone when the player disconnects, so the entry is shown `QUIT_GRACE_TICKS` (Paper, 10 ticks) / `QUIT_GRACE_MS` (Fabric, 500 ms) after the kick.
-  - **Where:** `io.github.lifesmp.paper.platform.PaperTabPresenter#showDead`, `io.github.lifesmp.fabric.platform.FabricTabPresenter#showDead`.
-  - **Verification:** With two players online, let one lose the last life. The other player must see the gray `[DEAD]` entry at the bottom of TAB after the kick, and a third player who joins later must see it too. Run `/life pardon` right after the death: the entry must not come back. Repeat on both platforms. If the entry still disappears, raise the grace period.
+  - **What:** Start Paper 26.2 and Fabric 26.2 servers with the jars, join, die until banned, and check TAB, `/life dead`, and player colors.
+  - **Status:** Startup checked on Paper 26.2 build 134 and Fabric Loader 0.20.1 with Fabric API 0.161.0+26.2 (Java 25): the plugin and the mod load, all mixins apply, the V1-V4 migrations run, and the console commands `/life`, `/life pardon` and `/life reload` work, with no errors from Life SMP. Player joins, deaths and colors still need a live check.
+- [ ] **Death bans in `/life dead`**
+  - **Verification:** On Paper and Fabric, have one player lose their last life. From another client check that the eliminated player disappears from TAB and appears in `/life dead` with the remaining ban time. After `/life pardon`, the entry should disappear from the command output.
 
 ---
 

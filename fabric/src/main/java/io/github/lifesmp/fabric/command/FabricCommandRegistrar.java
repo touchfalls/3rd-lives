@@ -11,6 +11,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.lifesmp.core.config.LifeConfig;
 import io.github.lifesmp.core.domain.model.Arena;
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import io.github.lifesmp.core.domain.service.AdminService;
 import io.github.lifesmp.core.domain.service.GiftService;
@@ -79,6 +80,9 @@ public final class FabricCommandRegistrar<S> {
         // /life help
         root.then(LiteralArgumentBuilder.<S>literal("help")
                 .executes(ctx -> executeHelp(ctx.getSource())));
+
+        root.then(LiteralArgumentBuilder.<S>literal("dead")
+                .executes(ctx -> executeDead(ctx.getSource())));
 
         // /life gift <player>
         root.then(LiteralArgumentBuilder.<S>literal("gift")
@@ -288,6 +292,7 @@ public final class FabricCommandRegistrar<S> {
         adapter.sendFeedback(source, config.formatMessage("help.info"));
         adapter.sendFeedback(source, config.formatMessage("help.gift"));
         adapter.sendFeedback(source, config.formatMessage("help.accept"));
+        adapter.sendFeedback(source, config.formatMessage("help.dead"));
         if (adapter.hasPermission(source, 4)) {
             adapter.sendFeedback(source, config.formatMessage("help.admin-header"));
             adapter.sendFeedback(source, config.formatMessage("help.pardon"));
@@ -298,6 +303,26 @@ public final class FabricCommandRegistrar<S> {
             adapter.sendFeedback(source, config.formatMessage("help.arena"));
         }
         adapter.sendFeedback(source, config.formatMessage("help.footer"));
+        return 1;
+    }
+
+    private int executeDead(S source) {
+        LifeConfig config = server.getLifeConfig();
+        Instant now = Instant.now();
+        lifeEngine.getProfileCache().loadActiveDeadEntries(now).whenComplete((entries, error) -> {
+            if (error != null) {
+                adapter.sendFeedback(source, config.formatMessage("dead.error"));
+            } else if (entries.isEmpty()) {
+                adapter.sendFeedback(source, config.formatMessage("dead.empty"));
+            } else {
+                adapter.sendFeedback(source, config.formatMessage("dead.header"));
+                for (DeadEntry entry : entries) {
+                    adapter.sendFeedback(source, config.formatMessage("dead.entry", Map.of(
+                            "player", entry.name(),
+                            "time", config.formatDuration(Duration.between(now, entry.bannedUntil())))));
+                }
+            }
+        });
         return 1;
     }
 

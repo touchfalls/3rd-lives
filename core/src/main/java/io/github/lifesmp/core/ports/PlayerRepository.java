@@ -3,6 +3,7 @@
 
 package io.github.lifesmp.core.ports;
 
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import org.jetbrains.annotations.NotNull;
 
@@ -63,12 +64,12 @@ public interface PlayerRepository {
     }
 
     /**
-     * Loads all active dead player entries (lives == 0, banned_until &gt; now, last_name not null).
+     * Loads players with zero lives whose death ban is still active.
      *
      * @param nowEpochSecond current timestamp in epoch seconds
      * @return CompletableFuture completing with list of DeadEntry objects
      */
-    default CompletableFuture<List<io.github.lifesmp.core.domain.model.DeadEntry>> loadActiveDeadEntries(long nowEpochSecond) {
-        return CompletableFuture.completedFuture(java.util.Collections.emptyList());
+    default CompletableFuture<List<DeadEntry>> loadActiveDeadEntries(long nowEpochSecond) {
+        return CompletableFuture.completedFuture(List.of());
     }
 }

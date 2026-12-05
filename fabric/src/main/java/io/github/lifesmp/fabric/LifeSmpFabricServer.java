@@ -7,7 +7,6 @@ import io.github.lifesmp.core.config.LifeConfig;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import io.github.lifesmp.core.domain.model.PvPDecision;
 import io.github.lifesmp.core.domain.service.ArenaService;
-import io.github.lifesmp.core.domain.service.DeadTabService;
 import io.github.lifesmp.core.domain.service.GiftService;
 import io.github.lifesmp.core.domain.service.LifeEngine;
 import io.github.lifesmp.core.domain.service.PvPPolicyEngine;
@@ -24,7 +23,6 @@ import io.github.lifesmp.fabric.config.FabricConfigAdapter;
 import io.github.lifesmp.fabric.platform.FabricNotificationService;
 import io.github.lifesmp.fabric.platform.FabricPlatformScheduler;
 import io.github.lifesmp.fabric.platform.FabricServerBridge;
-import io.github.lifesmp.fabric.platform.FabricTabPresenter;
 import io.github.lifesmp.fabric.scoreboard.FabricScoreboardManager;
 import io.github.lifesmp.fabric.util.FabricMessageFormatter;
 import io.github.lifesmp.fabric.util.McCompat;
@@ -73,11 +71,9 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
     private PvPPolicyEngine pvpPolicyEngine;
     private RegenerationService regenerationService;
     private GiftService giftService;
-    private DeadTabService deadTabService;
     private LifeEngine lifeEngine;
 
     private FabricScoreboardManager scoreboardManager;
-    private FabricTabPresenter tabPresenter;
     private FabricServerBridge bridge;
     private FabricNotificationService notificationService;
     private FabricPlatformScheduler scheduler;
@@ -121,21 +117,10 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
             this.regenerationService = new RegenerationService();
             this.giftService = new GiftService(EconomyIntegration.noop());
 
-            this.scoreboardManager = new FabricScoreboardManager(() -> bridge.getServer());
+            this.scoreboardManager = new FabricScoreboardManager();
             this.bridge = new FabricServerBridge(scoreboardManager);
             this.notificationService = new FabricNotificationService(bridge);
             this.scheduler = new FabricPlatformScheduler(() -> serverExecutor);
-
-            this.tabPresenter = new FabricTabPresenter(
-                    () -> bridge.getServer(),
-                    () -> this.lifeConfig,
-                    this.scoreboardManager
-            );
-            this.deadTabService = new DeadTabService(
-                    this.tabPresenter,
-                    this.playerRepository,
-                    () -> this.lifeConfig
-            );
 
             this.lifeEngine = new LifeEngine(
                     profileCache,
@@ -145,7 +130,6 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
                     giftService,
                     notificationService
             );
-            this.lifeEngine.setDeadTabService(this.deadTabService);
 
             registerLifecycleEvents();
             registerConnectionEvents();
@@ -185,8 +169,13 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
             this.serverExecutor = server;
             this.bridge.setServer(server);
-            if (deadTabService != null) {
-                deadTabService.loadInitialDeadEntries(Instant.now().getEpochSecond());
+        });
+
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            var scoreboard = server.getScoreboard();
+            var legacyDeadTeam = scoreboard.getPlayerTeam("zz_dead");
+            if (legacyDeadTeam != null) {
+                scoreboard.removePlayerTeam(legacyDeadTeam);
             }
         });
 
@@ -216,9 +205,6 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
                 } else {
                     bridge.updateVisuals(uuid, eval.profile().getLives());
                     bridge.deliverPendingMessages(player);
-                    if (deadTabService != null) {
-                        deadTabService.onPlayerJoin(uuid);
-                    }
                 }
             }, server);
         });
@@ -232,11 +218,6 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
                 // so the quit handling, which evicts the profile, waits one tick.
                 CompletableFuture.delayedExecutor(50L, TimeUnit.MILLISECONDS, server)
                         .execute(() -> lifeEngine.handlePlayerQuit(uuid, now));
-                if (deadTabService != null) {
-                    deadTabService.getDeadEntry(player.getUUID()).ifPresent(entry -> {
-                        tabPresenter.showDead(entry);
-                    });
-                }
             }
         });
     }
@@ -320,7 +301,7 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
 
                         @Override
                         public void sendFeedback(@NotNull CommandSourceStack source, @NotNull String message) {
-                            source.sendSuccess(() -> FabricMessageFormatter.parse(message), false);
+                            source.getServer().execute(() -> source.sendSuccess(() -> FabricMessageFormatter.parse(message), false));
                         }
 
                         @Override
@@ -367,7 +348,7 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
     }
 
     private void startTasks() {
-        // Regeneration and dead tab tick task (every 1s = 20 ticks)
+        // Regeneration tick task (every 1s = 20 ticks)
         this.regenTask = scheduler.runRepeatingSync(() -> {
             if (bridge.getServer() == null) return;
             Instant now = Instant.now();
@@ -417,10 +398,6 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
                 autosaveTicks
         );
 
-        if (deadTabService != null) {
-            deadTabService.onConfigReload(oldConfig, newConfig);
-        }
-
         LOGGER.info("Life SMP Fabric configuration reloaded.");
     }
 
@@ -431,12 +408,6 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
         if (regenTask != null) regenTask.cancel();
         if (autosaveTask != null) autosaveTask.cancel();
 
-        if (deadTabService != null) {
-            deadTabService.shutdown();
-        }
-        if (scoreboardManager != null) {
-            scoreboardManager.clearAndRemoveDeadTeam();
-        }
         if (profileCache != null) {
             profileCache.gracefulShutdown(10L);
         }
@@ -466,15 +437,5 @@ public final class LifeSmpFabricServer implements DedicatedServerModInitializer,
     @NotNull
     public FabricScoreboardManager getScoreboardManager() {
         return scoreboardManager;
-    }
-
-    @Nullable
-    public DeadTabService getDeadTabService() {
-        return deadTabService;
-    }
-
-    @Nullable
-    public FabricTabPresenter getTabPresenter() {
-        return tabPresenter;
     }
 }

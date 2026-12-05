@@ -25,7 +25,7 @@ Red players are protected from being hunted: players with more lives cannot atta
 - Arenas: cuboid regions where all PvP is allowed and deaths cost no lives.
 - A timed global PvP override for events.
 - Regeneration based on online time, paused while the player is AFK.
-- Banned players shown as gray `[DEAD]` entries at the bottom of the TAB list.
+- `/life dead` lists players serving a death ban and the time left on each ban.
 - Admin commands to pardon, reset or set lives.
 - Messages in English, Russian, French, Italian and Spanish, each overridable with MiniMessage; reload without restart.
 - SQLite storage, written off the main thread.
@@ -135,6 +135,7 @@ On Paper, admin commands require the `lifesmp.admin` permission (default: operat
 |---|---|---|---|
 | `/life` | Show your lives, time to the next life, regeneration mode, AFK state and lives spent | none | everyone |
 | `/life help` | List available commands | none | everyone |
+| `/life dead` | List active death bans and remaining time | none | everyone, including console |
 | `/life gift <player>` | Offer one of your lives to an online player | none | everyone |
 | `/life accept` | Accept a pending life gift | none | everyone |
 | `/life reload` | Reload the configuration without resetting player progress | `lifesmp.admin` | operators |
@@ -158,7 +159,7 @@ On Paper, `/lives` and `/lsmp` are aliases of `/life`. `pardon`, `reset` and `se
 | Paper | `plugins/LifeSMP/config.yml` |
 | Fabric | `config/lifesmp/config.json` |
 
-The file is created with default values on first start. Both files use the same keys. In `config.json`, `dead-tab` and `colors` are nested objects, as in YAML.
+The file is created with default values on first start. Both files use the same keys. In `config.json`, `colors` is a nested object, as in YAML. The old `dead-tab` settings are ignored after upgrading.
 
 | Key | Default | Description |
 |---|---|---|
@@ -173,12 +174,6 @@ The file is created with default values on first start. Both files use the same 
 | `retaliation-window-seconds` | `30` | How long a victim may hit back a red attacker |
 | `gift-request-timeout-seconds` | `60` | How long a gift request stays valid |
 | `autosave-minutes` | `5.0` | Interval for saving changed player data to the database (minimum 1 minute) |
-| `dead-tab.enabled` | `true` | Show banned players in the TAB list |
-| `dead-tab.format` | `<gray>☠ {player}</gray> <dark_gray>[DEAD]</dark_gray>` | MiniMessage format of a TAB entry; supports `{player}` and `{time}` |
-| `dead-tab.color` | `#AAAAAA` | Color of dead entries |
-| `dead-tab.show-time` | `false` | Refresh dead entries every 60 seconds so that `{time}` stays current |
-| `dead-tab.max-entries` | `50` | Maximum number of dead entries shown |
-| `dead-tab.sort-last` | `true` | Place dead entries below all living players |
 | `colors.3`, `colors.2`, `colors.1`, `colors.0` | `#55FF55`, `#FFAA00`, `#FF5555`, `#AAAAAA` | Name color for 3, 2, 1 and 0 lives |
 | `messages.<key>` | empty | Overrides for single messages of the selected language |
 
@@ -232,7 +227,7 @@ Messages use [MiniMessage](https://docs.advntr.dev/minimessage/format.html) synt
 | `{color}` | Color tag for the current number of lives |
 | `{name}`, `{world}`, `{x1}` ... `{z2}`, `{status}`, `{count}` | Arena and event messages |
 
-Message groups: `pvp.*`, `death.*`, `regen.*`, `gift.*`, `info.*` (output of `/life`), `help.*` (output of `/life help`), `arena.*`, `event.*`, `admin.*`, `command.*` (common command errors) and `time.*` (unit suffixes such as `h` and `m`).
+Message groups: `pvp.*`, `death.*`, `regen.*`, `gift.*`, `info.*` (output of `/life`), `help.*` (output of `/life help`), `dead.*` (output of `/life dead`), `arena.*`, `event.*`, `admin.*`, `command.*` (common command errors) and `time.*` (unit suffixes such as `h` and `m`).
 
 ## Data storage
 
@@ -264,8 +259,8 @@ Life SMP requires Java 21. Check with `java -version` that the server runs on Ja
 **`NoClassDefFoundError` or `ClassNotFoundException` on startup.**
 The jar does not match the platform. Use `lifesmp-paper-<version>.jar` in `plugins/` on Paper and `lifesmp-fabric-<version>.jar` in `mods/` on Fabric. On Fabric, also check that Fabric API is installed.
 
-**A banned player is not shown as DEAD in TAB.**
-Check that `dead-tab.enabled` is `true` and that the number of banned players does not exceed `dead-tab.max-entries`. The entry needs the player's name, which is stored on join; a player who has not joined since the name was recorded may be missing. Entries disappear when the ban ends.
+**Where can I see who is serving a death ban?**
+Run `/life dead`. When a ban ends, the player drops off the list. Older records without a stored name show the player UUID.
 
 
 **How do I unban a player manually?**
@@ -292,10 +287,10 @@ The project follows a ports and adapters layout:
 | Module | Contents |
 |---|---|
 | `:core` | Domain model, services, configuration model, SQLite storage. No dependency on Paper, Fabric or Minecraft. |
-| `:paper` | Paper adapter: listeners, Brigadier commands, scheduler, scoreboard teams, TAB packets. |
+| `:paper` | Paper adapter: listeners, Brigadier commands, scheduler and scoreboard teams. |
 | `:fabric` | Fabric adapter: Fabric API events, commands, scheduler, mixins, TAB packets. |
 
-Core services: `LifeEngine` (join, death, quit and the one-second tick), `AdminService` (pardon, reset, set lives, name lookup), `PvPPolicyEngine`, `RegenerationService`, `GiftService`, `ArenaService`, `DeadTabService` in `io.github.lifesmp.core.domain.service`.
+Core services: `LifeEngine` (join, death, quit and the one-second tick), `AdminService` (pardon, reset, set lives, name lookup), `PvPPolicyEngine`, `RegenerationService`, `GiftService`, and `ArenaService` in `io.github.lifesmp.core.domain.service`.
 
 | Port (`io.github.lifesmp.core.ports`) | Implementations |
 |---|---|
@@ -303,7 +298,6 @@ Core services: `LifeEngine` (join, death, quit and the one-second tick), `AdminS
 | `ArenaRepository` | `SqliteArenaRepository` (core) |
 | `NotificationService` | `PaperNotificationService`, `FabricNotificationService` |
 | `PlatformScheduler` | `PaperPlatformScheduler`, `FabricPlatformScheduler` |
-| `TabPresenter` | `PaperTabPresenter`, `FabricTabPresenter` |
 | `EconomyIntegration` | `EconomyIntegration.noop()` |
 | `Clock` | none yet |
 
@@ -353,8 +347,7 @@ For Paper, create a folder such as `test-server/` (ignored by Git), place a Pape
 
 To change the Minecraft version, update the hard-coded versions in `paper/build.gradle.kts` (`paperDevBundle`, `paper-api`) and `fabric/build.gradle.kts` (`minecraft`, `fabric-loader`, `fabric-api`), the `minecraft` dependency in `fabric.mod.json` and `api-version` in `paper-plugin.yml`. The version properties in `gradle.properties` other than `mod_version` are currently not read by the build. Then re-verify:
 
-- the mixin targets in `io.github.lifesmp.fabric.mixin`, especially the `entries` field accessor of `ClientboundPlayerInfoUpdatePacket`;
-- TAB packet construction in `PaperTabPresenter` and `FabricTabPresenter`;
+- the mixin targets in `io.github.lifesmp.fabric.mixin` and TAB name updates for online players;
 - Paper API calls (lifecycle command registration, `AsyncChatEvent`, damage events) and Fabric API events;
 - the items in `CHECKLIST.md`.
 
@@ -375,7 +368,7 @@ To add a language, create `<code>.properties` with all keys of `en.properties` a
 
 ### Adding a platform
 
-Create a new module that depends on `:core` and implement `NotificationService`, `PlatformScheduler` and `TabPresenter`. Load the configuration into a `LifeConfig`, create `DatabaseManager`, run `SqliteSchemaMigrator`, then build the core services and `LifeEngine` the way `LifeSmpPaperPlugin` and `LifeSmpFabricServer` do. Forward joins, quits, damage, deaths and commands to `LifeEngine` and the services. Once per second call `LifeEngine.tickOnlinePlayer` for every online player with its position, then `LifeEngine.tickServer`; the position is what makes AFK detection work. Run any callback that touches game objects on the server thread, because profile loading completes on the database thread.
+Create a new module that depends on `:core` and implement `NotificationService` and `PlatformScheduler`. Load the configuration into a `LifeConfig`, create `DatabaseManager`, run `SqliteSchemaMigrator`, then build the core services and `LifeEngine` the way `LifeSmpPaperPlugin` and `LifeSmpFabricServer` do. Forward joins, quits, damage, deaths and commands to `LifeEngine` and the services. Once per second call `LifeEngine.tickOnlinePlayer` for every online player with its position, then `LifeEngine.tickServer`; the position is what makes AFK detection work. Run any callback that touches game objects on the server thread, because profile loading completes on the database thread.
 
 ### Conventions
 

@@ -39,7 +39,6 @@ public final class LifeEngine {
     private final GiftService giftService;
     private final NotificationService notificationService;
     private volatile Supplier<LifeConfig> configSupplier;
-    private volatile DeadTabService deadTabService;
 
     // Idempotency: debouncing multiple death events firing in the same tick / window
     private final Map<UUID, Instant> lastDeathTimestamps = new ConcurrentHashMap<>();
@@ -61,8 +60,7 @@ public final class LifeEngine {
                 regenerationService,
                 giftService,
                 notificationService,
-                LifeConfig::createDefault,
-                null
+                LifeConfig::createDefault
         );
     }
 
@@ -75,28 +73,6 @@ public final class LifeEngine {
             @NotNull NotificationService notificationService,
             @NotNull Supplier<LifeConfig> configSupplier
     ) {
-        this(
-                profileCache,
-                arenaService,
-                pvpPolicyEngine,
-                regenerationService,
-                giftService,
-                notificationService,
-                configSupplier,
-                null
-        );
-    }
-
-    public LifeEngine(
-            @NotNull LifeProfileCache profileCache,
-            @NotNull ArenaService arenaService,
-            @NotNull PvPPolicyEngine pvpPolicyEngine,
-            @NotNull RegenerationService regenerationService,
-            @NotNull GiftService giftService,
-            @NotNull NotificationService notificationService,
-            @NotNull Supplier<LifeConfig> configSupplier,
-            @Nullable DeadTabService deadTabService
-    ) {
         this.profileCache = Objects.requireNonNull(profileCache, "profileCache cannot be null");
         this.arenaService = Objects.requireNonNull(arenaService, "arenaService cannot be null");
         this.pvpPolicyEngine = Objects.requireNonNull(pvpPolicyEngine, "pvpPolicyEngine cannot be null");
@@ -104,21 +80,11 @@ public final class LifeEngine {
         this.giftService = Objects.requireNonNull(giftService, "giftService cannot be null");
         this.notificationService = Objects.requireNonNull(notificationService, "notificationService cannot be null");
         this.configSupplier = Objects.requireNonNull(configSupplier, "configSupplier cannot be null");
-        this.deadTabService = deadTabService;
-        this.adminService = new AdminService(profileCache, notificationService, () -> this.deadTabService);
+        this.adminService = new AdminService(profileCache, notificationService);
     }
 
     public void setConfigSupplier(@NotNull Supplier<LifeConfig> configSupplier) {
         this.configSupplier = Objects.requireNonNull(configSupplier, "configSupplier cannot be null");
-    }
-
-    public void setDeadTabService(@Nullable DeadTabService deadTabService) {
-        this.deadTabService = deadTabService;
-    }
-
-    @Nullable
-    public DeadTabService getDeadTabService() {
-        return deadTabService;
     }
 
     @NotNull
@@ -209,9 +175,6 @@ public final class LifeEngine {
                 profile.resetOnlineSeconds();
                 profile.setGiftRegenActive(false);
                 profileCache.markDirty(uuid);
-                if (deadTabService != null) {
-                    deadTabService.removeDead(uuid);
-                }
             }
 
             // If player was pardoned by an admin while offline, notify them upon login
@@ -222,10 +185,6 @@ public final class LifeEngine {
             }
 
             notificationService.updateDisplayNameAndTab(uuid, profile.getLives());
-
-            if (deadTabService != null) {
-                deadTabService.onPlayerJoin(uuid);
-            }
 
             return JoinEvaluation.allow(profile);
         });
@@ -311,7 +270,6 @@ public final class LifeEngine {
         });
 
         int remainingLives;
-        Instant bannedUntil = null;
         // Lock so an autosave snapshot never sees the lost life without the ban.
         synchronized (profile) {
             remainingLives = profile.decrementLives();
@@ -321,8 +279,7 @@ public final class LifeEngine {
                 profile.setLastName(playerName);
             }
             if (remainingLives <= 0) {
-                bannedUntil = now.plusSeconds(config.getBanSeconds());
-                profile.setBannedUntil(bannedUntil);
+                profile.setBannedUntil(now.plusSeconds(config.getBanSeconds()));
             }
         }
         profileCache.markDirty(victimUuid);
@@ -330,10 +287,6 @@ public final class LifeEngine {
 
         if (remainingLives <= 0) {
             profileCache.saveProfileImmediately(profile);
-
-            if (deadTabService != null) {
-                deadTabService.recordDeathBan(victimUuid, profile.getLastName(), bannedUntil);
-            }
 
             Duration remaining = Duration.ofSeconds(config.getBanSeconds());
             String formattedTime = config.formatDuration(remaining);
@@ -431,9 +384,6 @@ public final class LifeEngine {
      * Server-wide part of the one-second tick, run after all online players were ticked.
      */
     public void tickServer(@NotNull Instant now) {
-        if (deadTabService != null) {
-            deadTabService.tick(now);
-        }
         pruneExpired(now);
     }
 

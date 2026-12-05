@@ -225,6 +225,26 @@ class FabricCommandRegistrarTest {
     }
 
     @Test
+    @DisplayName("/life dead is public and shows only active death bans")
+    void executeDeadCommand() throws Exception {
+        TestSource player = new TestSource("Steve", UUID.randomUUID(), true, 0);
+        TestSource console = new TestSource("Console", UUID.randomUUID(), false, 4);
+        UUID bannedUuid = UUID.randomUUID();
+        Instant now = Instant.now();
+        LifeProfile profile = profileCache.getOrLoadProfile(bannedUuid, 3, now).join();
+        profile.setLastName("BannedPlayer");
+        profile.setLives(0);
+        profile.setBannedUntil(now.plusSeconds(3650));
+
+        assertThat(dispatcher.execute("life dead", player)).isEqualTo(1);
+        assertThat(String.join("\n", player.feedback)).contains("Death bans", "BannedPlayer — 1h");
+
+        lifeEngine.getAdminService().pardon(bannedUuid, now).join();
+        assertThat(dispatcher.execute("life dead", console)).isEqualTo(1);
+        assertThat(console.feedback).singleElement().asString().contains("No active death bans.");
+    }
+
+    @Test
     @DisplayName("Executing /life shows status and progress to player")
     void executeInfoCommand() throws Exception {
         UUID playerUuid = UUID.randomUUID();

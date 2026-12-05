@@ -3,6 +3,7 @@
 
 package io.github.lifesmp.core.storage;
 
+import io.github.lifesmp.core.domain.model.DeadEntry;
 import io.github.lifesmp.core.domain.model.LifeProfile;
 import io.github.lifesmp.core.ports.PlayerRepository;
 import org.jetbrains.annotations.NotNull;
@@ -90,6 +91,30 @@ public final class LifeProfileCache {
             }
         }
         return repository.findUuidByLastName(name);
+    }
+
+    public CompletableFuture<List<DeadEntry>> loadActiveDeadEntries(@NotNull Instant now) {
+        return repository.loadActiveDeadEntries(now.getEpochSecond()).thenApply(persisted -> {
+            Map<UUID, DeadEntry> entries = new HashMap<>();
+            for (DeadEntry entry : persisted) {
+                entries.put(entry.uuid(), entry);
+            }
+            // Cached lives and bans can change before their asynchronous writes finish.
+            for (LifeProfile profile : cache.values()) {
+                UUID uuid = profile.getUuid();
+                synchronized (profile) {
+                    Instant bannedUntil = profile.getBannedUntil();
+                    if (profile.getLives() == 0 && bannedUntil != null && bannedUntil.isAfter(now)) {
+                        entries.put(uuid, new DeadEntry(uuid, profile.getLastName(), bannedUntil));
+                    } else {
+                        entries.remove(uuid);
+                    }
+                }
+            }
+            return entries.values().stream()
+                    .sorted(Comparator.comparing(DeadEntry::bannedUntil).thenComparing(DeadEntry::name).thenComparing(DeadEntry::uuid))
+                    .toList();
+        });
     }
 
     /**
